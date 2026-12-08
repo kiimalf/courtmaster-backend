@@ -51,13 +51,21 @@ func newBookingCode(userID int64) (string, error) {
 }
 
 // CreateBooking godoc
+//
 // @Summary Buat reservasi lapangan baru (ACID Transaction)
+// @Description Memesan 1-4 slot jam secara atomik dalam transaksi ACID sekaligus mencatat event outbox notifikasi. Dibatasi kuota maksimal 4 jam per hari per pengguna. Membutuhkan permission booking:create.
 // @Security BearerAuth
 // @Tags Bookings
 // @Accept json
 // @Produce json
 // @Param request body model.CreateBookingRequest true "Data Pemesanan"
-// @Success 201 {object} model.WebResponse
+// @Success 201 {object} model.WebResponse{data=model.Booking}
+// @Failure 400 {object} model.ErrorResponse "Body JSON tidak valid, format tanggal salah, atau slot duplikat"
+// @Failure 401 {object} model.ErrorResponse "Belum terautentikasi"
+// @Failure 403 {object} model.ErrorResponse "Tidak memiliki permission booking:create"
+// @Failure 404 {object} model.ErrorResponse "Lapangan tidak ditemukan"
+// @Failure 409 {object} model.ErrorResponse "Slot sudah dipesan, lapangan nonaktif, atau kuota harian 4 jam terlampaui"
+// @Failure 422 {object} model.ErrorResponse "Validasi input gagal"
 // @Router /bookings [post]
 func (s *BookingService) CreateBooking(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -168,15 +176,22 @@ func (s *BookingService) CreateBooking(c *fiber.Ctx) error {
 }
 
 // ListUserBookings godoc
+//
 // @Summary Riwayat booking pengguna (Keyset Cursor & CSV Content Negotiation)
+// @Description Penelusuran riwayat booking memakai Keyset/Cursor Pagination (Base64). Mendukung Content Negotiation: kirim header Accept: text/csv untuk mengunduh file CSV (RFC 4180). Membutuhkan permission booking:read (/bookings, /bookings/my) atau booking:export (/bookings/export).
 // @Security BearerAuth
 // @Tags Bookings
-// @Produce json
-// @Produce text/csv
+// @Produce json,text/csv
 // @Param cursor query string false "Base64 Keyset Cursor"
 // @Param limit query int false "Batas jumlah data (default 10, maksimal 100)"
-// @Success 200 {object} model.WebResponse
+// @Success 200 {object} model.WebResponse{data=[]model.Booking,meta=model.CursorMeta}
+// @Failure 400 {object} model.ErrorResponse "Parameter cursor atau limit tidak valid"
+// @Failure 401 {object} model.ErrorResponse "Belum terautentikasi"
+// @Failure 403 {object} model.ErrorResponse "Tidak memiliki permission booking:read atau booking:export"
+// @Failure 406 {object} model.ErrorResponse "Header Accept tidak didukung (pilih application/json atau text/csv)"
 // @Router /bookings [get]
+// @Router /bookings/my [get]
+// @Router /bookings/export [get]
 func (s *BookingService) ListUserBookings(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -228,13 +243,21 @@ func (s *BookingService) ListUserBookings(c *fiber.Ctx) error {
 }
 
 // SwapBooking godoc
+//
 // @Summary Tukar slot jadwal pemesanan lapangan (Deadlock-Free Sorted Slot Locks)
+// @Description Menukar satu slot terkonfirmasi ke slot lain pada gelanggang dan tanggal yang sama menggunakan penguncian baris terurut (SELECT ... FOR UPDATE ORDER BY id ASC) bebas deadlock. Membutuhkan permission booking:update.
 // @Security BearerAuth
 // @Tags Bookings
 // @Accept json
 // @Produce json
 // @Param request body model.SwapBookingRequest true "Data Penukaran Slot"
 // @Success 200 {object} model.WebResponse
+// @Failure 400 {object} model.ErrorResponse "Body JSON tidak valid, slot lama dan baru sama, atau court/tanggal tidak sesuai"
+// @Failure 401 {object} model.ErrorResponse "Belum terautentikasi"
+// @Failure 403 {object} model.ErrorResponse "Tidak memiliki permission booking:update atau bukan pemilik booking"
+// @Failure 404 {object} model.ErrorResponse "Booking atau slot tidak ditemukan"
+// @Failure 409 {object} model.ErrorResponse "Slot tujuan sudah terisi atau status booking bukan CONFIRMED"
+// @Failure 422 {object} model.ErrorResponse "Validasi input gagal"
 // @Router /bookings/swap [post]
 func (s *BookingService) SwapBooking(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -291,13 +314,20 @@ func (s *BookingService) SwapBooking(c *fiber.Ctx) error {
 }
 
 // CreateSparring godoc
+//
 // @Summary Buat sesi mabar / sparring baru
+// @Description Membuat sesi sparring baru dan otomatis mendaftarkan host sebagai peserta pertama. Membutuhkan permission sparring:create.
 // @Security BearerAuth
 // @Tags Sparrings
 // @Accept json
 // @Produce json
 // @Param request body model.CreateSparringRequest true "Data Sesi Sparring"
-// @Success 201 {object} model.WebResponse
+// @Success 201 {object} model.WebResponse{data=model.Sparring}
+// @Failure 400 {object} model.ErrorResponse "Body JSON tidak valid atau jadwal sparring tidak valid"
+// @Failure 401 {object} model.ErrorResponse "Belum terautentikasi"
+// @Failure 403 {object} model.ErrorResponse "Tidak memiliki permission sparring:create"
+// @Failure 404 {object} model.ErrorResponse "Lapangan tidak ditemukan"
+// @Failure 422 {object} model.ErrorResponse "Validasi input gagal"
 // @Router /sparrings [post]
 func (s *BookingService) CreateSparring(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -357,10 +387,13 @@ func (s *BookingService) CreateSparring(c *fiber.Ctx) error {
 }
 
 // ListSparrings godoc
+//
 // @Summary Ambil daftar sesi mabar sparring yang masih berstatus OPEN
+// @Description Menampilkan daftar seluruh sesi sparring komunitas yang masih terbuka untuk bergabung.
 // @Tags Sparrings
 // @Produce json
-// @Success 200 {object} model.WebResponse
+// @Success 200 {object} model.WebResponse{data=[]model.Sparring}
+// @Failure 500 {object} model.ErrorResponse "Kesalahan internal server"
 // @Router /sparrings [get]
 func (s *BookingService) ListSparrings(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -375,11 +408,19 @@ func (s *BookingService) ListSparrings(c *fiber.Ctx) error {
 }
 
 // JoinSparring godoc
+//
 // @Summary Bergabung ke sesi mabar sparring
+// @Description Menambahkan pengguna ke sesi sparring secara atomik dan mengubah status menjadi FULL apabila kuota terpenuhi. Membutuhkan permission sparring:join.
 // @Security BearerAuth
 // @Tags Sparrings
+// @Produce json
 // @Param id path int true "Sparring ID"
 // @Success 200 {object} model.WebResponse
+// @Failure 400 {object} model.ErrorResponse "ID sparring tidak valid"
+// @Failure 401 {object} model.ErrorResponse "Belum terautentikasi"
+// @Failure 403 {object} model.ErrorResponse "Tidak memiliki permission sparring:join"
+// @Failure 404 {object} model.ErrorResponse "Sesi sparring tidak ditemukan"
+// @Failure 409 {object} model.ErrorResponse "Kuota penuh, sesi ditutup, atau sudah terdaftar"
 // @Router /sparrings/{id}/join [post]
 func (s *BookingService) JoinSparring(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)

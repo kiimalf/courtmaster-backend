@@ -9,6 +9,136 @@ definitions:
     required:
     - comment
     type: object
+  model.AsynqQueueInfo:
+    properties:
+      active:
+        type: integer
+      archived:
+        type: integer
+      completed:
+        type: integer
+      pending:
+        type: integer
+      retry:
+        type: integer
+      scheduled:
+        type: integer
+      size:
+        type: integer
+    type: object
+  model.AuthResponse:
+    properties:
+      access_token:
+        type: string
+      expires_in:
+        type: integer
+      refresh_token:
+        type: string
+      token_type:
+        type: string
+      user:
+        $ref: '#/definitions/model.AuthUser'
+    type: object
+  model.AuthUser:
+    properties:
+      email:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: integer
+      role_id:
+        type: integer
+      role_name:
+        type: string
+      username:
+        type: string
+    type: object
+  model.Booking:
+    properties:
+      booking_code:
+        type: string
+      court_id:
+        type: integer
+      created_at:
+        type: string
+      date:
+        type: string
+      id:
+        type: integer
+      status:
+        type: string
+      total_amount:
+        type: number
+      user_id:
+        type: integer
+    type: object
+  model.Court:
+    properties:
+      created_at:
+        type: string
+      hourly_rate:
+        type: number
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      name:
+        type: string
+      sport_type:
+        type: string
+      version:
+        type: integer
+    type: object
+  model.CourtReview:
+    properties:
+      comment:
+        type: string
+      court_id:
+        type: integer
+      created_at:
+        type: string
+      helpful_by:
+        items:
+          type: integer
+        type: array
+      id:
+        type: string
+      rating:
+        description: 1 s.d. 5
+        type: integer
+      replies:
+        items:
+          $ref: '#/definitions/model.ReviewReply'
+        type: array
+      tags:
+        items:
+          type: string
+        type: array
+      user_id:
+        type: integer
+      user_name:
+        type: string
+    type: object
+  model.CourtSlot:
+    properties:
+      booking_id:
+        type: integer
+      court_id:
+        type: integer
+      date:
+        type: string
+      end_time:
+        type: string
+      id:
+        type: integer
+      is_available:
+        type: boolean
+      start_time:
+        type: string
+      version:
+        type: integer
+    type: object
   model.CreateBookingRequest:
     properties:
       court_id:
@@ -95,16 +225,68 @@ definitions:
     - start_time
     - title
     type: object
+  model.CursorMeta:
+    properties:
+      has_more:
+        type: boolean
+      limit:
+        type: integer
+      next_cursor:
+        type: string
+    type: object
+  model.ErrorResponse:
+    properties:
+      code:
+        type: string
+      errors:
+        additionalProperties:
+          type: string
+        type: object
+      message:
+        type: string
+      request_id:
+        type: string
+      success:
+        type: boolean
+    type: object
   model.LoginRequest:
     properties:
-      email:
-        type: string
       identifier:
         type: string
       password:
         type: string
     required:
+    - identifier
     - password
+    type: object
+  model.Notification:
+    properties:
+      body:
+        type: string
+      channel:
+        type: string
+      id:
+        type: integer
+      outbox_id:
+        type: integer
+      sent_at:
+        type: string
+      subject:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  model.OutboxRetryResponse:
+    properties:
+      published:
+        type: integer
+    type: object
+  model.QueueStatsResponse:
+    properties:
+      asynq_queue:
+        $ref: '#/definitions/model.AsynqQueueInfo'
+      pending_outbox:
+        type: integer
     type: object
   model.RefreshRequest:
     properties:
@@ -112,6 +294,13 @@ definitions:
         type: string
     required:
     - refresh_token
+    type: object
+  model.RefreshResponse:
+    properties:
+      access_token:
+        type: string
+      refresh_token:
+        type: string
     type: object
   model.RegisterRequest:
     properties:
@@ -140,6 +329,70 @@ definitions:
     - role_id
     - username
     type: object
+  model.RegisterResponse:
+    properties:
+      email:
+        type: string
+      user_id:
+        type: integer
+      username:
+        type: string
+    type: object
+  model.ReviewReply:
+    properties:
+      comment:
+        type: string
+      created_at:
+        type: string
+      user_id:
+        type: integer
+      user_name:
+        type: string
+    type: object
+  model.ReviewSummary:
+    properties:
+      average_rating:
+        type: number
+      court_id:
+        type: integer
+      distribution:
+        additionalProperties:
+          type: integer
+        type: object
+      top_tags:
+        items:
+          $ref: '#/definitions/model.TagCount'
+        type: array
+      total_reviews:
+        type: integer
+    type: object
+  model.Sparring:
+    properties:
+      court_id:
+        type: integer
+      created_at:
+        type: string
+      current_participants:
+        type: integer
+      date:
+        type: string
+      end_time:
+        type: string
+      host_id:
+        type: integer
+      id:
+        type: integer
+      max_participants:
+        type: integer
+      price_per_person:
+        type: number
+      start_time:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+    type: object
   model.SwapBookingRequest:
     properties:
       booking_id:
@@ -159,9 +412,17 @@ definitions:
     - new_slot_id
     - old_slot_id
     type: object
+  model.TagCount:
+    properties:
+      tag:
+        type: string
+      total:
+        type: integer
+    type: object
   model.UpdateHourlyRateRequest:
     properties:
       hourly_rate:
+        maximum: 2000000
         type: number
       version:
         type: integer
@@ -187,13 +448,29 @@ info:
 paths:
   /admin/queue:
     get:
+      description: Menampilkan jumlah event outbox tertunda di PostgreSQL dan statistik
+        antrean Asynq di Redis. Tetap mengembalikan 200 secara parsial jika Redis
+        sedang tidak dapat dihubungi. Membutuhkan permission queue:monitor.
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.QueueStatsResponse'
+              type: object
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission queue:monitor
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Monitoring statistik antrean Asynq dan outbox event (Admin Only)
@@ -203,8 +480,11 @@ paths:
     post:
       consumes:
       - application/json
+      description: 'Field identifier dapat diisi username atau email. Dibatasi maksimal
+        5 percobaan per menit per IP dan dilindungi dummy hash check terhadap timing
+        attack. Wajib header Content-Type: application/json.'
       parameters:
-      - description: Kredensial Login
+      - description: Kredensial Login (identifier berupa username atau email)
         in: body
         name: request
         required: true
@@ -216,17 +496,56 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.AuthResponse'
+              type: object
+        "400":
+          description: Body JSON tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Username/email atau password salah
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "415":
+          description: Content-Type wajib application/json
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "429":
+          description: Terlalu banyak percobaan login
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       summary: Login akun dan dapatkan Access Token + Refresh Token
       tags:
       - Auth
   /auth/logout:
     post:
+      consumes:
+      - application/json
+      description: 'Mencabut seluruh refresh token aktif milik pengguna yang sedang
+        login. Wajib menyertakan header Content-Type: application/json.'
+      produces:
+      - application/json
       responses:
         "200":
           description: OK
           schema:
             $ref: '#/definitions/model.WebResponse'
+        "401":
+          description: Token autentikasi tidak ditemukan atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "415":
+          description: Content-Type wajib application/json
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Logout dan mencabut semua token aktif pengguna
@@ -234,11 +553,24 @@ paths:
       - Auth
   /auth/me:
     get:
+      description: Mengembalikan klaim profil pengguna dari Access Token JWT yang
+        aktif.
+      produces:
+      - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.AuthUser'
+              type: object
+        "401":
+          description: Token autentikasi tidak ditemukan atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Profil pengguna yang sedang login
@@ -248,6 +580,8 @@ paths:
     post:
       consumes:
       - application/json
+      description: 'Menerapkan Refresh Token Rotation (RTR): refresh token lama dicabut
+        dan pasangan token baru diterbitkan. Wajib header Content-Type: application/json.'
       parameters:
       - description: Refresh Token
         in: body
@@ -261,7 +595,28 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.RefreshResponse'
+              type: object
+        "400":
+          description: Body JSON tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Refresh token tidak valid atau telah dicabut
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "415":
+          description: Content-Type wajib application/json
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       summary: Rotasi Refresh Token untuk mendapatkan token baru
       tags:
       - Auth
@@ -269,6 +624,9 @@ paths:
     post:
       consumes:
       - application/json
+      description: 'Mendaftarkan akun baru dengan role_id 2 (manager) atau 3 (player).
+        Password minimal 8 karakter dan wajib memuat huruf serta angka. Wajib header
+        Content-Type: application/json.'
       parameters:
       - description: Data Registrasi
         in: body
@@ -282,12 +640,37 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.RegisterResponse'
+              type: object
+        "400":
+          description: Body JSON tidak valid atau password tidak memenuhi syarat
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Email atau username sudah terdaftar
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "415":
+          description: Content-Type wajib application/json
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       summary: Pendaftaran akun pengguna baru
       tags:
       - Auth
   /bookings:
     get:
+      description: 'Penelusuran riwayat booking memakai Keyset/Cursor Pagination (Base64).
+        Mendukung Content Negotiation: kirim header Accept: text/csv untuk mengunduh
+        file CSV (RFC 4180). Membutuhkan permission booking:read (/bookings, /bookings/my)
+        atau booking:export (/bookings/export).'
       parameters:
       - description: Base64 Keyset Cursor
         in: query
@@ -304,7 +687,32 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Booking'
+                  type: array
+                meta:
+                  $ref: '#/definitions/model.CursorMeta'
+              type: object
+        "400":
+          description: Parameter cursor atau limit tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission booking:read atau booking:export
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "406":
+          description: Header Accept tidak didukung (pilih application/json atau text/csv)
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Riwayat booking pengguna (Keyset Cursor & CSV Content Negotiation)
@@ -313,6 +721,9 @@ paths:
     post:
       consumes:
       - application/json
+      description: Memesan 1-4 slot jam secara atomik dalam transaksi ACID sekaligus
+        mencatat event outbox notifikasi. Dibatasi kuota maksimal 4 jam per hari per
+        pengguna. Membutuhkan permission booking:create.
       parameters:
       - description: Data Pemesanan
         in: body
@@ -326,16 +737,155 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Booking'
+              type: object
+        "400":
+          description: Body JSON tidak valid, format tanggal salah, atau slot duplikat
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission booking:create
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Lapangan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Slot sudah dipesan, lapangan nonaktif, atau kuota harian 4
+            jam terlampaui
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Buat reservasi lapangan baru (ACID Transaction)
+      tags:
+      - Bookings
+  /bookings/export:
+    get:
+      description: 'Penelusuran riwayat booking memakai Keyset/Cursor Pagination (Base64).
+        Mendukung Content Negotiation: kirim header Accept: text/csv untuk mengunduh
+        file CSV (RFC 4180). Membutuhkan permission booking:read (/bookings, /bookings/my)
+        atau booking:export (/bookings/export).'
+      parameters:
+      - description: Base64 Keyset Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: Batas jumlah data (default 10, maksimal 100)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Booking'
+                  type: array
+                meta:
+                  $ref: '#/definitions/model.CursorMeta'
+              type: object
+        "400":
+          description: Parameter cursor atau limit tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission booking:read atau booking:export
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "406":
+          description: Header Accept tidak didukung (pilih application/json atau text/csv)
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Riwayat booking pengguna (Keyset Cursor & CSV Content Negotiation)
+      tags:
+      - Bookings
+  /bookings/my:
+    get:
+      description: 'Penelusuran riwayat booking memakai Keyset/Cursor Pagination (Base64).
+        Mendukung Content Negotiation: kirim header Accept: text/csv untuk mengunduh
+        file CSV (RFC 4180). Membutuhkan permission booking:read (/bookings, /bookings/my)
+        atau booking:export (/bookings/export).'
+      parameters:
+      - description: Base64 Keyset Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: Batas jumlah data (default 10, maksimal 100)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Booking'
+                  type: array
+                meta:
+                  $ref: '#/definitions/model.CursorMeta'
+              type: object
+        "400":
+          description: Parameter cursor atau limit tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission booking:read atau booking:export
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "406":
+          description: Header Accept tidak didukung (pilih application/json atau text/csv)
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Riwayat booking pengguna (Keyset Cursor & CSV Content Negotiation)
       tags:
       - Bookings
   /bookings/swap:
     post:
       consumes:
       - application/json
+      description: Menukar satu slot terkonfirmasi ke slot lain pada gelanggang dan
+        tanggal yang sama menggunakan penguncian baris terurut (SELECT ... FOR UPDATE
+        ORDER BY id ASC) bebas deadlock. Membutuhkan permission booking:update.
       parameters:
       - description: Data Penukaran Slot
         in: body
@@ -350,6 +900,32 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/model.WebResponse'
+        "400":
+          description: Body JSON tidak valid, slot lama dan baru sama, atau court/tanggal
+            tidak sesuai
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission booking:update atau bukan pemilik
+            booking
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Booking atau slot tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Slot tujuan sudah terisi atau status booking bukan CONFIRMED
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Tukar slot jadwal pemesanan lapangan (Deadlock-Free Sorted Slot Locks)
@@ -357,8 +933,10 @@ paths:
       - Bookings
   /courts:
     get:
+      description: Mengambil daftar gelanggang aktif. Dapat difilter dengan query
+        sport_type (padel, badminton, futsal, basketball).
       parameters:
-      - description: Filter jenis olahraga
+      - description: Filter jenis olahraga (padel, badminton, futsal, basketball)
         in: query
         name: sport_type
         type: string
@@ -368,13 +946,25 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Court'
+                  type: array
+              type: object
+        "500":
+          description: Kesalahan internal server
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       summary: Daftar seluruh gelanggang olahraga
       tags:
       - Courts
     post:
       consumes:
       - application/json
+      description: Menambahkan master gelanggang baru. Membutuhkan permission court:create.
       parameters:
       - description: Data Lapangan
         in: body
@@ -388,7 +978,28 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Court'
+              type: object
+        "400":
+          description: Body JSON tidak valid atau aturan bisnis tidak terpenuhi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission court:create
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Tambah gelanggang baru (Admin/Manager)
@@ -396,6 +1007,7 @@ paths:
       - Courts
   /courts/{id}:
     get:
+      description: Mengambil detail master gelanggang olahraga berdasarkan ID.
       parameters:
       - description: Court ID
         in: path
@@ -408,14 +1020,28 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Court'
+              type: object
+        "400":
+          description: ID lapangan tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Lapangan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       summary: Ambil detail lapangan berdasarkan ID
       tags:
       - Courts
-  /courts/{id}/rate:
     patch:
       consumes:
       - application/json
+      description: Memperbarui tarif per jam gelanggang menggunakan kolom version
+        (Optimistic Locking) untuk mencegah lost updates. Membutuhkan permission court:manage.
       parameters:
       - description: Court ID
         in: path
@@ -435,6 +1061,86 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/model.WebResponse'
+        "400":
+          description: ID atau body JSON tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission court:manage
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Lapangan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: 'Konflik versi (Optimistic Locking): data telah diubah pengguna
+            lain'
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update tarif per jam dengan Optimistic Locking
+      tags:
+      - Courts
+  /courts/{id}/rate:
+    patch:
+      consumes:
+      - application/json
+      description: Memperbarui tarif per jam gelanggang menggunakan kolom version
+        (Optimistic Locking) untuk mencegah lost updates. Membutuhkan permission court:manage.
+      parameters:
+      - description: Court ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Update Tarif
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.UpdateHourlyRateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.WebResponse'
+        "400":
+          description: ID atau body JSON tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission court:manage
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Lapangan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: 'Konflik versi (Optimistic Locking): data telah diubah pengguna
+            lain'
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update tarif per jam dengan Optimistic Locking
@@ -442,6 +1148,8 @@ paths:
       - Courts
   /courts/{id}/reviews:
     get:
+      description: Mengambil seluruh ulasan gelanggang dari MongoDB diurutkan dari
+        yang terbaru.
       parameters:
       - description: Court ID
         in: path
@@ -454,13 +1162,26 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.CourtReview'
+                  type: array
+              type: object
+        "400":
+          description: ID lapangan tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       summary: Ambil daftar ulasan gelanggang
       tags:
       - Reviews
     post:
       consumes:
       - application/json
+      description: Menyimpan ulasan gelanggang ke MongoDB setelah memverifikasi riwayat
+        booking pengguna di PostgreSQL. Membutuhkan permission review:create.
       parameters:
       - description: Court ID
         in: path
@@ -479,14 +1200,139 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.CourtReview'
+              type: object
+        "400":
+          description: ID lapangan atau body JSON tidak valid, atau memuat kata terlarang
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission review:create atau belum pernah menyewa
+            gelanggang ini
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Pengguna sudah memberikan ulasan untuk gelanggang ini
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Beri ulasan dan rating pada lapangan (Wajib ada riwayat sewa di SQL)
       tags:
       - Reviews
+  /courts/{id}/reviews/{reviewId}/helpful:
+    post:
+      description: Route alternatif di bawah /courts/{id}/reviews/{reviewId}/helpful
+        untuk memberi upvote bermanfaat secara idempoten ($addToSet).
+      parameters:
+      - description: Court ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Review ID
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.WebResponse'
+        "400":
+          description: Pembuat ulasan dilarang menilai ulasannya sendiri
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Ulasan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Beri upvote bermanfaat pada ulasan via path gelanggang (Anti-Self-Vote)
+      tags:
+      - Reviews
+  /courts/{id}/reviews/{reviewId}/replies:
+    post:
+      consumes:
+      - application/json
+      description: Route alternatif di bawah /courts/{id}/reviews/{reviewId}/replies
+        untuk menambahkan balasan komentar secara atomik.
+      parameters:
+      - description: Court ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Review ID
+        in: path
+        name: reviewId
+        required: true
+        type: string
+      - description: Balasan Ulasan
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.AddReplyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.ReviewReply'
+              type: object
+        "400":
+          description: Body JSON tidak valid atau memuat kata terlarang
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Ulasan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Tambah balasan pada ulasan via path gelanggang ($push atomik maksimal
+        50 balasan)
+      tags:
+      - Reviews
   /courts/{id}/reviews/summary:
     get:
+      description: Menghitung rata-rata rating, total ulasan, distribusi rating bintang
+        1-5, dan 5 tag terpopuler menggunakan Aggregation Pipeline MongoDB ($match,
+        $facet, $unwind).
       parameters:
       - description: Court ID
         in: path
@@ -499,12 +1345,23 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
-      summary: Ringkasan agregasi rating & total ulasan gelanggang
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.ReviewSummary'
+              type: object
+        "400":
+          description: ID lapangan tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      summary: Ringkasan agregasi rating, distribusi bintang, & top tags gelanggang
       tags:
       - Reviews
   /courts/{id}/slots:
     get:
+      description: Mengambil daftar slot jam operasional gelanggang pada tanggal tertentu
+        (format YYYY-MM-DD).
       parameters:
       - description: Court ID
         in: path
@@ -522,12 +1379,25 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.CourtSlot'
+                  type: array
+              type: object
+        "400":
+          description: ID lapangan tidak valid atau parameter date wajib diisi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       summary: Ambil jadwal slot jam ketersediaan lapangan
       tags:
       - Courts
-  /notifications:
+  /health:
     get:
+      description: Memeriksa konektivitas PostgreSQL dan MongoDB dengan batas waktu
+        2 detik.
       produces:
       - application/json
       responses:
@@ -535,6 +1405,62 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/model.WebResponse'
+        "503":
+          description: PostgreSQL atau MongoDB tidak dapat dihubungi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      summary: Cek kesehatan server dan koneksi database
+      tags:
+      - Health
+  /notifications:
+    get:
+      description: Mengambil riwayat notifikasi yang telah dikirim secara asinkron
+        oleh worker Asynq untuk pengguna aktif.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Notification'
+                  type: array
+              type: object
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ambil daftar notifikasi milik pengguna yang sedang login
+      tags:
+      - Notifications
+  /notifications/mine:
+    get:
+      description: Mengambil riwayat notifikasi yang telah dikirim secara asinkron
+        oleh worker Asynq untuk pengguna aktif.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Notification'
+                  type: array
+              type: object
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Ambil daftar notifikasi milik pengguna yang sedang login
@@ -542,6 +1468,76 @@ paths:
       - Notifications
   /notifications/outbox/retry:
     post:
+      description: Memicu OutboxRelay untuk mengirim ulang event yang belum terpublikasi
+        ke antrean Redis Asynq dengan TaskID idempoten. Membutuhkan permission outbox:manage.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.OutboxRetryResponse'
+              type: object
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission outbox:manage
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Trigger manual relay event outbox yang tertunda (Admin Only)
+      tags:
+      - Notifications
+  /reviews/{id}:
+    delete:
+      description: Menghapus dokumen ulasan dari MongoDB. Pemilik ulasan dapat menghapus
+        ulasannya sendiri, sedangkan Admin/Manager dapat memoderasi dan menghapus
+        ulasan apa pun menggunakan permission review:moderate.
+      parameters:
+      - description: Review ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Ulasan berhasil dihapus; tanpa body
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan pemilik ulasan dan tidak memiliki permission review:moderate
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Ulasan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Hapus ulasan (Pemilik atau Moderator)
+      tags:
+      - Reviews
+  /reviews/{id}/helpful:
+    post:
+      description: Menambahkan user_id ke helpful_by secara idempoten ($addToSet).
+        Pembuat ulasan dilarang memberi vote pada ulasannya sendiri.
+      parameters:
+      - description: Review ID
+        in: path
+        name: id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -549,24 +1545,18 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/model.WebResponse'
-      security:
-      - BearerAuth: []
-      summary: Trigger manual relay event outbox yang tertunda (Admin Only)
-      tags:
-      - Notifications
-  /reviews/{id}/helpful:
-    post:
-      parameters:
-      - description: Review ID
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "200":
-          description: OK
+        "400":
+          description: Pembuat ulasan dilarang menilai ulasannya sendiri
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Ulasan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Beri upvote bermanfaat pada ulasan (Anti-Self-Vote)
@@ -576,6 +1566,8 @@ paths:
     post:
       consumes:
       - application/json
+      description: 'Menambahkan balasan komentar menggunakan operator $push dan $slice:
+        -50 agar maksimal 50 balasan terbaru tersimpan.'
       parameters:
       - description: Review ID
         in: path
@@ -594,7 +1586,28 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.ReviewReply'
+              type: object
+        "400":
+          description: Body JSON tidak valid atau memuat kata terlarang
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Ulasan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Tambah balasan pada ulasan ($push atomik maksimal 50 balasan)
@@ -602,19 +1615,34 @@ paths:
       - Reviews
   /sparrings:
     get:
+      description: Menampilkan daftar seluruh sesi sparring komunitas yang masih terbuka
+        untuk bergabung.
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Sparring'
+                  type: array
+              type: object
+        "500":
+          description: Kesalahan internal server
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       summary: Ambil daftar sesi mabar sparring yang masih berstatus OPEN
       tags:
       - Sparrings
     post:
       consumes:
       - application/json
+      description: Membuat sesi sparring baru dan otomatis mendaftarkan host sebagai
+        peserta pertama. Membutuhkan permission sparring:create.
       parameters:
       - description: Data Sesi Sparring
         in: body
@@ -628,7 +1656,32 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/model.WebResponse'
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Sparring'
+              type: object
+        "400":
+          description: Body JSON tidak valid atau jadwal sparring tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission sparring:create
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Lapangan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "422":
+          description: Validasi input gagal
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Buat sesi mabar / sparring baru
@@ -636,17 +1689,41 @@ paths:
       - Sparrings
   /sparrings/{id}/join:
     post:
+      description: Menambahkan pengguna ke sesi sparring secara atomik dan mengubah
+        status menjadi FULL apabila kuota terpenuhi. Membutuhkan permission sparring:join.
       parameters:
       - description: Sparring ID
         in: path
         name: id
         required: true
         type: integer
+      produces:
+      - application/json
       responses:
         "200":
           description: OK
           schema:
             $ref: '#/definitions/model.WebResponse'
+        "400":
+          description: ID sparring tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tidak memiliki permission sparring:join
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Sesi sparring tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Kuota penuh, sesi ditutup, atau sudah terdaftar
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Bergabung ke sesi mabar sparring
@@ -654,6 +1731,7 @@ paths:
       - Sparrings
 securityDefinitions:
   BearerAuth:
+    description: 'Isi dengan: Bearer <access_token>'
     in: header
     name: Authorization
     type: apiKey

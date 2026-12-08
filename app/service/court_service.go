@@ -21,11 +21,14 @@ func NewCourtService(repo repository.CourtRepository, logger *slog.Logger) *Cour
 }
 
 // ListCourts godoc
+//
 // @Summary Daftar seluruh gelanggang olahraga
+// @Description Mengambil daftar gelanggang aktif. Dapat difilter dengan query sport_type (padel, badminton, futsal, basketball).
 // @Tags Courts
 // @Produce json
-// @Param sport_type query string false "Filter jenis olahraga"
-// @Success 200 {object} model.WebResponse
+// @Param sport_type query string false "Filter jenis olahraga (padel, badminton, futsal, basketball)"
+// @Success 200 {object} model.WebResponse{data=[]model.Court}
+// @Failure 500 {object} model.ErrorResponse "Kesalahan internal server"
 // @Router /courts [get]
 func (s *CourtService) ListCourts(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -40,11 +43,15 @@ func (s *CourtService) ListCourts(c *fiber.Ctx) error {
 }
 
 // GetCourtByID godoc
+//
 // @Summary Ambil detail lapangan berdasarkan ID
+// @Description Mengambil detail master gelanggang olahraga berdasarkan ID.
 // @Tags Courts
 // @Produce json
 // @Param id path int true "Court ID"
-// @Success 200 {object} model.WebResponse
+// @Success 200 {object} model.WebResponse{data=model.Court}
+// @Failure 400 {object} model.ErrorResponse "ID lapangan tidak valid"
+// @Failure 404 {object} model.ErrorResponse "Lapangan tidak ditemukan"
 // @Router /courts/{id} [get]
 func (s *CourtService) GetCourtByID(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -65,12 +72,15 @@ func (s *CourtService) GetCourtByID(c *fiber.Ctx) error {
 }
 
 // ListSlots godoc
+//
 // @Summary Ambil jadwal slot jam ketersediaan lapangan
+// @Description Mengambil daftar slot jam operasional gelanggang pada tanggal tertentu (format YYYY-MM-DD).
 // @Tags Courts
 // @Produce json
 // @Param id path int true "Court ID"
 // @Param date query string true "Tanggal format YYYY-MM-DD"
-// @Success 200 {object} model.WebResponse
+// @Success 200 {object} model.WebResponse{data=[]model.CourtSlot}
+// @Failure 400 {object} model.ErrorResponse "ID lapangan tidak valid atau parameter date wajib diisi"
 // @Router /courts/{id}/slots [get]
 func (s *CourtService) ListSlots(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -93,13 +103,19 @@ func (s *CourtService) ListSlots(c *fiber.Ctx) error {
 }
 
 // CreateCourt godoc
+//
 // @Summary Tambah gelanggang baru (Admin/Manager)
+// @Description Menambahkan master gelanggang baru. Membutuhkan permission court:create.
 // @Security BearerAuth
 // @Tags Courts
 // @Accept json
 // @Produce json
 // @Param request body model.CreateCourtRequest true "Data Lapangan"
-// @Success 201 {object} model.WebResponse
+// @Success 201 {object} model.WebResponse{data=model.Court}
+// @Failure 400 {object} model.ErrorResponse "Body JSON tidak valid atau aturan bisnis tidak terpenuhi"
+// @Failure 401 {object} model.ErrorResponse "Belum terautentikasi"
+// @Failure 403 {object} model.ErrorResponse "Tidak memiliki permission court:create"
+// @Failure 422 {object} model.ErrorResponse "Validasi input gagal"
 // @Router /courts [post]
 func (s *CourtService) CreateCourt(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -128,7 +144,9 @@ func (s *CourtService) CreateCourt(c *fiber.Ctx) error {
 }
 
 // UpdateHourlyRate godoc
+//
 // @Summary Update tarif per jam dengan Optimistic Locking
+// @Description Memperbarui tarif per jam gelanggang menggunakan kolom version (Optimistic Locking) untuk mencegah lost updates. Membutuhkan permission court:manage.
 // @Security BearerAuth
 // @Tags Courts
 // @Accept json
@@ -136,7 +154,14 @@ func (s *CourtService) CreateCourt(c *fiber.Ctx) error {
 // @Param id path int true "Court ID"
 // @Param request body model.UpdateHourlyRateRequest true "Update Tarif"
 // @Success 200 {object} model.WebResponse
+// @Failure 400 {object} model.ErrorResponse "ID atau body JSON tidak valid"
+// @Failure 401 {object} model.ErrorResponse "Belum terautentikasi"
+// @Failure 403 {object} model.ErrorResponse "Tidak memiliki permission court:manage"
+// @Failure 404 {object} model.ErrorResponse "Lapangan tidak ditemukan"
+// @Failure 409 {object} model.ErrorResponse "Konflik versi (Optimistic Locking): data telah diubah pengguna lain"
+// @Failure 422 {object} model.ErrorResponse "Validasi input gagal"
 // @Router /courts/{id}/rate [patch]
+// @Router /courts/{id} [patch]
 func (s *CourtService) UpdateHourlyRate(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()

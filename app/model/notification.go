@@ -39,3 +39,22 @@ type BookingCreatedPayload struct {
 	Date        string  `json:"date"`
 	TotalAmount float64 `json:"total_amount"`
 }
+
+type OutboxRetryResponse struct {
+	Published int `json:"published"`
+}
+
+type AsynqQueueInfo struct {
+	Active    int `json:"active"`
+	Pending   int `json:"pending"`
+	Scheduled int `json:"scheduled"`
+	Retry     int `json:"retry"`
+	Archived  int `json:"archived"`
+	Completed int `json:"completed"`
+	Size      int `json:"size"`
+}
+
+type QueueStatsResponse struct {
+	PendingOutbox int64           `json:"pending_outbox"`
+	AsynqQueue    *AsynqQueueInfo `json:"asynq_queue"`
+}
