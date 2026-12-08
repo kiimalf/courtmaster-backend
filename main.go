@@ -31,6 +31,7 @@ const minSecretLength = 32
 // @securityDefinitions.apikey BearerAuth
 // @in header
 // @name Authorization
+// @description Isi dengan: Bearer <access_token>
 func main() {
 	config.LoadEnv()
 	logger := config.NewLogger()
@@ -138,7 +139,7 @@ func startAPI(logger *slog.Logger, pool *pgxpool.Pool) *fiber.App {
 
 	courtService := service.NewCourtService(courtRepo, logger)
 	authService := service.NewAuthService(userRepo, tokenRepo, jwtManager, logger)
-	reviewService := service.NewReviewService(reviewRepo, bookingRepo, logger)
+	reviewService := service.NewReviewService(reviewRepo, bookingRepo, permSet, logger)
 	outboxRelay := service.NewOutboxRelay(outboxRepo, asynqClient, logger)
 	bookingService := service.NewBookingService(bookingRepo, courtRepo, outboxRepo, txManager, logger)
 	notificationService := service.NewNotificationService(notifRepo, outboxRepo, outboxRelay, asynqInspector, logger)

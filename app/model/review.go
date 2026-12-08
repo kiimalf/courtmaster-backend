@@ -32,7 +32,15 @@ type AddReplyRequest struct {
 	Comment string `json:"comment" validate:"required,min=2,max=300"`
 }
 
+type TagCount struct {
+	Tag   string `json:"tag"`
+	Total int    `json:"total"`
+}
+
 type ReviewSummary struct {
-	AverageRating float64 `json:"average_rating"`
-	TotalReviews  int     `json:"total_reviews"`
+	CourtID       int64          `json:"court_id"`
+	AverageRating float64        `json:"average_rating"`
+	TotalReviews  int            `json:"total_reviews"`
+	Distribution  map[string]int `json:"distribution"`
+	TopTags       []TagCount     `json:"top_tags"`
 }

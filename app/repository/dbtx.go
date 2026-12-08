@@ -11,6 +11,7 @@ import (
 var (
 	ErrNotFound = errors.New("data tidak ditemukan")
 	ErrConflict = errors.New("konflik data atau versi telah berubah")
+	ErrNotOwner = errors.New("bukan pemilik data")
 )
 
 const (

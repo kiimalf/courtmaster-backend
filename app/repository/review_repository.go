@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"courtmaster-backend/app/model"
@@ -20,6 +21,7 @@ type ReviewRepository interface {
 	FindByCourtID(ctx context.Context, courtID int64) ([]model.CourtReview, error)
 	AddReply(ctx context.Context, reviewID string, reply model.ReviewReply) error
 	VoteHelpful(ctx context.Context, reviewID string, userID int64) error
+	Delete(ctx context.Context, reviewID string, userID int64, anyOwner bool) error
 	GetCourtSummary(ctx context.Context, courtID int64) (*model.ReviewSummary, error)
 }
 
@@ -179,32 +181,105 @@ func (r *reviewMongoRepo) VoteHelpful(ctx context.Context, reviewID string, user
 	return err
 }
 
+func (r *reviewMongoRepo) Delete(ctx context.Context, reviewID string, userID int64, anyOwner bool) error {
+	objID, err := bson.ObjectIDFromHex(reviewID)
+	if err != nil {
+		return ErrNotFound
+	}
+	filter := bson.M{"_id": objID}
+	if !anyOwner {
+		filter["user_id"] = userID
+	}
+	res, err := r.col.DeleteOne(ctx, filter)
+	if err != nil {
+		return err
+	}
+	if res.DeletedCount == 0 {
+		if !anyOwner {
+			count, countErr := r.col.CountDocuments(ctx, bson.M{"_id": objID})
+			if countErr != nil {
+				return countErr
+			}
+			if count > 0 {
+				return ErrNotOwner
+			}
+		}
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (r *reviewMongoRepo) GetCourtSummary(ctx context.Context, courtID int64) (*model.ReviewSummary, error) {
 	pipeline := mongo.Pipeline{
-		bson.D{{Key: "$match", Value: bson.M{"court_id": courtID}}},
-		bson.D{{Key: "$group", Value: bson.M{
-			"_id":           nil,
-			"avg_rating":    bson.M{"$avg": "$rating"},
-			"total_reviews": bson.M{"$sum": 1},
+		{{Key: "$match", Value: bson.M{"court_id": courtID}}},
+		{{Key: "$facet", Value: bson.M{
+			"stats": bson.A{
+				bson.M{"$group": bson.M{
+					"_id":           nil,
+					"avg_rating":    bson.M{"$avg": "$rating"},
+					"total_reviews": bson.M{"$sum": 1},
+				}},
+			},
+			"distribution": bson.A{
+				bson.M{"$group": bson.M{
+					"_id":   "$rating",
+					"total": bson.M{"$sum": 1},
+				}},
+			},
+			"top_tags": bson.A{
+				bson.M{"$unwind": "$tags"},
+				bson.M{"$group": bson.M{
+					"_id":   "$tags",
+					"total": bson.M{"$sum": 1},
+				}},
+				bson.M{"$sort": bson.D{{Key: "total", Value: -1}, {Key: "_id", Value: 1}}},
+				bson.M{"$limit": 5},
+			},
 		}}},
 	}
 
 	cursor, err := r.col.Aggregate(ctx, pipeline)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("reviewRepo.GetCourtSummary: %w", err)
 	}
 	defer cursor.Close(ctx)
 
-	var results []struct {
-		AvgRating    float64 `bson:"avg_rating"`
-		TotalReviews int     `bson:"total_reviews"`
+	var out []struct {
+		Stats []struct {
+			AvgRating    float64 `bson:"avg_rating"`
+			TotalReviews int     `bson:"total_reviews"`
+		} `bson:"stats"`
+		Distribution []struct {
+			Rating int `bson:"_id"`
+			Total  int `bson:"total"`
+		} `bson:"distribution"`
+		TopTags []struct {
+			Tag   string `bson:"_id"`
+			Total int    `bson:"total"`
+		} `bson:"top_tags"`
 	}
-	if err := cursor.All(ctx, &results); err != nil || len(results) == 0 {
-		return &model.ReviewSummary{AverageRating: 0, TotalReviews: 0}, nil
+	if err := cursor.All(ctx, &out); err != nil {
+		return nil, fmt.Errorf("reviewRepo.GetCourtSummary.All: %w", err)
 	}
 
-	return &model.ReviewSummary{
-		AverageRating: results[0].AvgRating,
-		TotalReviews:  results[0].TotalReviews,
-	}, nil
+	summary := &model.ReviewSummary{
+		CourtID:      courtID,
+		Distribution: map[string]int{"1": 0, "2": 0, "3": 0, "4": 0, "5": 0},
+		TopTags:      []model.TagCount{},
+	}
+	if len(out) == 0 {
+		return summary, nil
+	}
+	if len(out[0].Stats) > 0 {
+		summary.TotalReviews = out[0].Stats[0].TotalReviews
+		summary.AverageRating = float64(int(out[0].Stats[0].AvgRating*100+0.5)) / 100
+	}
+	for _, d := range out[0].Distribution {
+		summary.Distribution[strconv.Itoa(d.Rating)] = d.Total
+	}
+	for _, t := range out[0].TopTags {
+		summary.TopTags = append(summary.TopTags, model.TagCount{Tag: t.Tag, Total: t.Total})
+	}
+
+	return summary, nil
 }

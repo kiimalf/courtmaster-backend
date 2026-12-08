@@ -74,13 +74,14 @@ func Register(app *fiber.App, deps Dependencies) {
 		deps.ReviewService.CreateReview)
 	courts.Post("/:id/reviews/:reviewId/helpful",
 		middleware.RequireAuth(deps.JWT),
-		deps.ReviewService.VoteHelpful)
+		deps.ReviewService.VoteCourtReviewHelpful)
 	courts.Post("/:id/reviews/:reviewId/replies",
 		middleware.RequireAuth(deps.JWT),
-		deps.ReviewService.AddReply)
+		deps.ReviewService.AddCourtReviewReply)
 
 	// Reviews
 	reviews := api.Group("/reviews", middleware.RequireAuth(deps.JWT))
+	reviews.Delete("/:id", deps.ReviewService.DeleteReview)
 	reviews.Post("/:id/helpful", deps.ReviewService.VoteHelpful)
 	reviews.Post("/:id/replies", deps.ReviewService.AddReply)
 
@@ -132,6 +133,15 @@ func Register(app *fiber.App, deps Dependencies) {
 	})
 }
 
+// healthCheck godoc
+//
+// @Summary Cek kesehatan server dan koneksi database
+// @Description Memeriksa konektivitas PostgreSQL dan MongoDB dengan batas waktu 2 detik.
+// @Tags Health
+// @Produce json
+// @Success 200 {object} model.WebResponse
+// @Failure 503 {object} model.ErrorResponse "PostgreSQL atau MongoDB tidak dapat dihubungi"
+// @Router /health [get]
 func healthCheck(pool *pgxpool.Pool, mongoClient *mongo.Client) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(c.UserContext(), 2*time.Second)
