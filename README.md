@@ -88,19 +88,21 @@ Sistem sudah dilengkapi seed akun bawaan untuk pengujian:
 
 Base URL: `http://localhost:8080/api/v1`
 
-### 1. Healthcheck & Dokumentasi
+### 1. Healthcheck & Dokumentasi Interaktif
 | Method | Endpoint | Auth / Permission | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Public | Cek koneksi PostgreSQL & MongoDB |
-| `GET` | `/swagger/*` | Public | Dokumentasi interaktif Swagger UI |
+| `GET` | `/api/v1/health` | Public | Cek koneksi PostgreSQL & MongoDB |
+| `GET` | `/swagger/index.html` | Public | Dokumentasi interaktif Swagger UI *(berada di root server, di luar `/api/v1`)* |
 
 ### 2. Autentikasi (`/auth`)
+*Catatan: Seluruh endpoint `POST` di grup `/auth` melewati middleware `RequireJSON` dan wajib menyertakan header `Content-Type: application/json` (termasuk `/auth/logout`).*
+
 | Method | Endpoint | Auth / Permission | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/auth/register` | Public | Registrasi akun baru |
-| `POST` | `/auth/login` | Public (Rate Limited) | Login & generate Access/Refresh token |
-| `POST` | `/auth/refresh` | Public | Refresh token JWT yang kedaluwarsa |
-| `POST` | `/auth/logout` | Bearer Token | Revoke refresh token |
+| `POST` | `/auth/register` | Public | Registrasi akun baru (`role_id`: `2` manager, `3` player) |
+| `POST` | `/auth/login` | Public (Rate Limited) | Login dengan `identifier` (`username` atau `email`) & `password` |
+| `POST` | `/auth/refresh` | Public | Rotasi Refresh Token JWT yang kedaluwarsa |
+| `POST` | `/auth/logout` | Bearer Token | Revoke seluruh refresh token aktif |
 | `GET` | `/auth/me` | Bearer Token | Ambil profil user yang sedang login |
 
 ### 3. Gelanggang Olahraga (`/courts`)
@@ -119,12 +121,13 @@ Base URL: `http://localhost:8080/api/v1`
 | Method | Endpoint | Auth / Permission | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/courts/:id/reviews` | Public | Daftar ulasan gelanggang |
-| `GET` | `/courts/:id/reviews/summary` | Public | Agregasi rating & ringkasan |
-| `POST` | `/courts/:id/reviews` | `review:create` | Berikan ulasan gelanggang |
-| `POST` | `/courts/:id/reviews/:reviewId/helpful` | Bearer Token | Vote review membantu (+1) |
-| `POST` | `/courts/:id/reviews/:reviewId/replies` | Bearer Token | Tambah balasan/tanggapan review |
+| `GET` | `/courts/:id/reviews/summary` | Public | Agregasi rating, distribusi bintang 1–5 & top tags (`$facet` + `$unwind`) |
+| `POST` | `/courts/:id/reviews` | `review:create` | Berikan ulasan gelanggang (verifikasi riwayat sewa SQL) |
+| `POST` | `/courts/:id/reviews/:reviewId/helpful` | Bearer Token | Vote review membantu (+1 idempoten, anti self-vote) |
+| `POST` | `/courts/:id/reviews/:reviewId/replies` | Bearer Token | Tambah balasan/tanggapan review (`$push` maks 50) |
 | `POST` | `/reviews/:id/helpful` | Bearer Token | Alias vote helpful review |
 | `POST` | `/reviews/:id/replies` | Bearer Token | Alias balas review |
+| `DELETE` | `/reviews/:id` | Pemilik / `review:moderate` | Hapus ulasan milik sendiri atau moderasi oleh Admin/Manager (`204 No Content`) |
 
 ### 5. Reservasi (`/bookings`)
 | Method | Endpoint | Auth / Permission | Keterangan |
@@ -132,8 +135,8 @@ Base URL: `http://localhost:8080/api/v1`
 | `POST` | `/bookings` | `booking:create` | Booking slot lapangan (ACID + Outbox) |
 | `GET` | `/bookings` | `booking:read` | Daftar reservasi (Keyset Pagination) |
 | `GET` | `/bookings/my` | `booking:read` | Riwayat reservasi milik sendiri |
-| `POST` | `/bookings/swap` | `booking:update` | Penukaran jadwal booking |
-| `GET` | `/bookings/export` | `booking:export` | Ekspor data booking |
+| `POST` | `/bookings/swap` | `booking:update` | Penukaran jadwal booking (`ORDER BY id ASC FOR UPDATE`) |
+| `GET` | `/bookings/export` | `booking:export` | Ekspor data booking (kirim header `Accept: text/csv` untuk unduh CSV RFC 4180) |
 
 ### 6. Sparring / Mabar (`/sparrings`)
 | Method | Endpoint | Auth / Permission | Keterangan |
@@ -158,3 +161,11 @@ Base URL: `http://localhost:8080/api/v1`
 # Menjalankan seluruh unit & integration test
 go test -v ./...
 ```
+
+---
+
+## Dokumentasi Tambahan & Postman Collection
+
+- **Dokumentasi Detail Fitur & Endpoint (Bahan Laporan UAS):** [`docs/LAPORAN_UAS_DETAIL_FITUR.md`](docs/LAPORAN_UAS_DETAIL_FITUR.md)
+- **Postman Collection v2.1 (Siap Import):** [`docs/CourtMaster_Backend_API.postman_collection.json`](docs/CourtMaster_Backend_API.postman_collection.json)
+- **OpenAPI / Swagger YAML & JSON:** [`docs/swagger.yaml`](docs/swagger.yaml) | [`docs/swagger.json`](docs/swagger.json)

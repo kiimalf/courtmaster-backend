@@ -1,0 +1,819 @@
+{
+  "info": {
+    "_postman_id": "c7a8d910-4b2e-4f8b-9a11-courtmaster2026",
+    "name": "CourtMaster Backend API",
+    "description": "Collection lengkap CourtMaster Backend API (Go Fiber v2 + PostgreSQL + MongoDB + Redis/Asynq). Sinkron dengan Swagger/OpenAPI v1.0 dan route/route.go.\n\nUrutan demo cepat:\n1. Healthcheck\n2. Login (player_budi / manager_central / admin) -> otomatis menyimpan accessToken & refreshToken\n3. Courts & Slots -> otomatis menyimpan slotId & newSlotId\n4. Create Booking -> tunggu ~2 detik -> Notifications\n5. Export CSV (header Accept: text/csv)\n6. Sparrings & Reviews (MongoDB) + Moderate Delete",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.collectionVariables.get('today')) {",
+          "  const now = new Date();",
+          "  const yyyy = now.getFullYear();",
+          "  const mm = String(now.getMonth() + 1).padStart(2, '0');",
+          "  const dd = String(now.getDate()).padStart(2, '0');",
+          "  pm.collectionVariables.set('today', `${yyyy}-${mm}-${dd}`);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1", "type": "string" },
+    { "key": "swaggerHost", "value": "http://localhost:8080", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "refreshToken", "value": "", "type": "string" },
+    { "key": "courtId", "value": "1", "type": "string" },
+    { "key": "courtVersion", "value": "1", "type": "string" },
+    { "key": "slotId", "value": "1", "type": "string" },
+    { "key": "newSlotId", "value": "2", "type": "string" },
+    { "key": "bookingId", "value": "1", "type": "string" },
+    { "key": "sparringId", "value": "1", "type": "string" },
+    { "key": "reviewId", "value": "", "type": "string" },
+    { "key": "today", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Swagger",
+      "item": [
+        {
+          "name": "Healthcheck (PostgreSQL & MongoDB)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Cek konektivitas PostgreSQL dan MongoDB (timeout 2 detik)."
+          }
+        },
+        {
+          "name": "Swagger UI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{swaggerHost}}/swagger/index.html",
+              "host": ["{{swaggerHost}}"],
+              "path": ["swagger", "index.html"]
+            },
+            "description": "Buka dokumentasi interaktif Swagger UI (berada di root server)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth & Security",
+      "item": [
+        {
+          "name": "Register Akun Baru",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"player_demo1\",\n  \"name\": \"Player Demo\",\n  \"email\": \"demo1@courtmaster.id\",\n  \"password\": \"DemoPass2026\",\n  \"role_id\": 3\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Pendaftaran akun baru (role_id: 2=manager, 3=player). Password min 8 karakter dengan huruf & angka."
+          }
+        },
+        {
+          "name": "Login (Player Budi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const res = pm.response.json();",
+                  "  if (res.data && res.data.access_token) {",
+                  "    pm.collectionVariables.set('accessToken', res.data.access_token);",
+                  "    pm.collectionVariables.set('refreshToken', res.data.refresh_token);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"player_budi\",\n  \"password\": \"BudiMainPadel2026\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Login dengan username atau email di field identifier. Rate limit 5 req/menit per IP."
+          }
+        },
+        {
+          "name": "Login (Manager Central)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const res = pm.response.json();",
+                  "  if (res.data && res.data.access_token) {",
+                  "    pm.collectionVariables.set('accessToken', res.data.access_token);",
+                  "    pm.collectionVariables.set('refreshToken', res.data.refresh_token);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"manager_central\",\n  \"password\": \"ManagerPadel123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const res = pm.response.json();",
+                  "  if (res.data && res.data.access_token) {",
+                  "    pm.collectionVariables.set('accessToken', res.data.access_token);",
+                  "    pm.collectionVariables.set('refreshToken', res.data.refresh_token);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"admin\",\n  \"password\": \"AdminMaster2026\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "Refresh Token (Rotation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const res = pm.response.json();",
+                  "  if (res.data && res.data.access_token) {",
+                  "    pm.collectionVariables.set('accessToken', res.data.access_token);",
+                  "    pm.collectionVariables.set('refreshToken', res.data.refresh_token);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "refresh"]
+            },
+            "description": "Refresh Token Rotation (RTR): token lama dicabut dan token baru diterbitkan."
+          }
+        },
+        {
+          "name": "Logout (Revoke All Sessions)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "Wajib header Content-Type: application/json karena berada pada grup /auth."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Courts & Slots",
+      "item": [
+        {
+          "name": "List Courts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courts",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts"],
+              "query": [
+                { "key": "sport_type", "value": "padel", "disabled": true, "description": "Filter: padel, badminton, futsal, basketball" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Court By ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const res = pm.response.json();",
+                  "  if (res.data && res.data.version) {",
+                  "    pm.collectionVariables.set('courtVersion', String(res.data.version));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courts/{{courtId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts", "{{courtId}}"]
+            }
+          }
+        },
+        {
+          "name": "List Court Slots",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const res = pm.response.json();",
+                  "  const avail = (res.data || []).filter(s => s.is_available);",
+                  "  if (avail.length >= 1) pm.collectionVariables.set('slotId', String(avail[0].id));",
+                  "  if (avail.length >= 2) pm.collectionVariables.set('newSlotId', String(avail[1].id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courts/{{courtId}}/slots?date={{today}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts", "{{courtId}}", "slots"],
+              "query": [
+                { "key": "date", "value": "{{today}}", "description": "Format YYYY-MM-DD" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Court (Admin/Manager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const res = pm.response.json();",
+                  "  if (res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('courtId', String(res.data.id));",
+                  "    pm.collectionVariables.set('courtVersion', String(res.data.version || 1));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Lapangan Futsal Arena B\",\n  \"sport_type\": \"futsal\",\n  \"hourly_rate\": 125000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/courts",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts"]
+            },
+            "description": "Permission: court:create. sport_type valid: padel, badminton, futsal, basketball."
+          }
+        },
+        {
+          "name": "Update Court Rate (Optimistic Locking)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hourly_rate\": 175000,\n  \"version\": {{courtVersion}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/courts/{{courtId}}/rate",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts", "{{courtId}}", "rate"]
+            },
+            "description": "Permission: court:manage. Mengembalikan 409 Conflict jika version basi."
+          }
+        },
+        {
+          "name": "Update Court Rate (Alias PATCH /courts/:id)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hourly_rate\": 180000,\n  \"version\": {{courtVersion}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/courts/{{courtId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts", "{{courtId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Bookings",
+      "item": [
+        {
+          "name": "Create Booking (ACID + Outbox)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const res = pm.response.json();",
+                  "  if (res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('bookingId', String(res.data.id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"court_id\": {{courtId}},\n  \"date\": \"{{today}}\",\n  \"slot_ids\": [{{slotId}}]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"]
+            },
+            "description": "Permission: booking:create. Maksimal 4 jam per hari."
+          }
+        },
+        {
+          "name": "List Bookings (Keyset Pagination)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings?limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings"],
+              "query": [
+                { "key": "limit", "value": "10" },
+                { "key": "cursor", "value": "", "disabled": true, "description": "Base64 next_cursor dari halaman sebelumnya" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List My Bookings (Alias /bookings/my)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/my?limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "my"],
+              "query": [
+                { "key": "limit", "value": "10" },
+                { "key": "cursor", "value": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export Bookings CSV (RFC 4180)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Accept", "value": "text/csv" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings/export?limit=100",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "export"],
+              "query": [
+                { "key": "limit", "value": "100" }
+              ]
+            },
+            "description": "Permission: booking:export. Wajib mengirim header Accept: text/csv agar merespons file CSV."
+          }
+        },
+        {
+          "name": "Swap Booking Slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"booking_id\": {{bookingId}},\n  \"court_id\": {{courtId}},\n  \"date\": \"{{today}}\",\n  \"old_slot_id\": {{slotId}},\n  \"new_slot_id\": {{newSlotId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings/swap",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookings", "swap"]
+            },
+            "description": "Permission: booking:update. Menggunakan SELECT ... FOR UPDATE ORDER BY id ASC bebas deadlock."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Sparrings",
+      "item": [
+        {
+          "name": "List Open Sparrings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sparrings",
+              "host": ["{{baseUrl}}"],
+              "path": ["sparrings"]
+            }
+          }
+        },
+        {
+          "name": "Create Sparring Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const res = pm.response.json();",
+                  "  if (res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('sparringId', String(res.data.id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"court_id\": {{courtId}},\n  \"title\": \"Mabar Padel Sore Santai\",\n  \"date\": \"{{today}}\",\n  \"start_time\": \"18:00\",\n  \"end_time\": \"20:00\",\n  \"max_participants\": 4,\n  \"price_per_person\": 50000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/sparrings",
+              "host": ["{{baseUrl}}"],
+              "path": ["sparrings"]
+            },
+            "description": "Permission: sparring:create."
+          }
+        },
+        {
+          "name": "Join Sparring Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sparrings/{{sparringId}}/join",
+              "host": ["{{baseUrl}}"],
+              "path": ["sparrings", "{{sparringId}}", "join"]
+            },
+            "description": "Permission: sparring:join. Gunakan akun player lain (misal player_sari) agar tidak bentrok dengan host."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Reviews (MongoDB)",
+      "item": [
+        {
+          "name": "List Court Reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courts/{{courtId}}/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts", "{{courtId}}", "reviews"]
+            }
+          }
+        },
+        {
+          "name": "Get Court Review Summary ($facet + $unwind)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courts/{{courtId}}/reviews/summary",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts", "{{courtId}}", "reviews", "summary"]
+            }
+          }
+        },
+        {
+          "name": "Create Court Review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const res = pm.response.json();",
+                  "  if (res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('reviewId', res.data.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Lapangan padel sangat nyaman, karpet bagus dan bersih!\",\n  \"tags\": [\"bersih\", \"vinyl-pro\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/courts/{{courtId}}/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts", "{{courtId}}", "reviews"]
+            },
+            "description": "Permission: review:create. Wajib memiliki riwayat booking pada court_id tersebut di PostgreSQL."
+          }
+        },
+        {
+          "name": "Vote Helpful Review",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/{{reviewId}}/helpful",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews", "{{reviewId}}", "helpful"]
+            },
+            "description": "Anti-self-vote: pembuat review dilarang vote review-nya sendiri."
+          }
+        },
+        {
+          "name": "Vote Helpful Review (Alias via Courts)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/courts/{{courtId}}/reviews/{{reviewId}}/helpful",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts", "{{courtId}}", "reviews", "{{reviewId}}", "helpful"]
+            }
+          }
+        },
+        {
+          "name": "Add Reply to Review",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"Terima kasih atas ulasannya, kami tunggu kunjungan berikutnya!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reviews/{{reviewId}}/replies",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews", "{{reviewId}}", "replies"]
+            }
+          }
+        },
+        {
+          "name": "Add Reply to Review (Alias via Courts)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"Balasan via endpoint alternatif court reviews.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/courts/{{courtId}}/reviews/{{reviewId}}/replies",
+              "host": ["{{baseUrl}}"],
+              "path": ["courts", "{{courtId}}", "reviews", "{{reviewId}}", "replies"]
+            }
+          }
+        },
+        {
+          "name": "Delete Review (Owner / Moderator)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/{{reviewId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviews", "{{reviewId}}"]
+            },
+            "description": "Pemilik ulasan dapat menghapus ulasan sendiri; Admin/Manager dapat memoderasi dan menghapus ulasan siapa pun (permission: review:moderate)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Notifications & Admin Queue",
+      "item": [
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications"]
+            }
+          }
+        },
+        {
+          "name": "List My Notifications (Alias /notifications/mine)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/mine",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications", "mine"]
+            }
+          }
+        },
+        {
+          "name": "Retry Pending Outbox (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/outbox/retry",
+              "host": ["{{baseUrl}}"],
+              "path": ["notifications", "outbox", "retry"]
+            },
+            "description": "Permission: outbox:manage (Admin Only)."
+          }
+        },
+        {
+          "name": "Get Queue & Outbox Stats (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/queue",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "queue"]
+            },
+            "description": "Permission: queue:monitor (Admin Only)."
+          }
+        }
+      ]
+    }
+  ]
+}
