@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 
 	"courtmaster-backend/app/model"
@@ -34,12 +35,18 @@ func NewAuthService(
 }
 
 // Register godoc
+//
 // @Summary Pendaftaran akun pengguna baru
+// @Description Mendaftarkan akun baru dengan role_id 2 (manager) atau 3 (player). Password minimal 8 karakter dan wajib memuat huruf serta angka. Wajib header Content-Type: application/json.
 // @Tags Auth
 // @Accept json
 // @Produce json
 // @Param request body model.RegisterRequest true "Data Registrasi"
-// @Success 201 {object} model.WebResponse
+// @Success 201 {object} model.WebResponse{data=model.RegisterResponse}
+// @Failure 400 {object} model.ErrorResponse "Body JSON tidak valid atau password tidak memenuhi syarat"
+// @Failure 409 {object} model.ErrorResponse "Email atau username sudah terdaftar"
+// @Failure 415 {object} model.ErrorResponse "Content-Type wajib application/json"
+// @Failure 422 {object} model.ErrorResponse "Validasi input gagal"
 // @Router /auth/register [post]
 func (s *AuthService) Register(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -81,16 +88,27 @@ func (s *AuthService) Register(c *fiber.Ctx) error {
 		return helper.Internal(err)
 	}
 
-	return helper.Created(c, "registrasi berhasil", map[string]any{"user_id": user.ID, "username": user.Username, "email": user.Email}, "")
+	return helper.Created(c, "registrasi berhasil", model.RegisterResponse{
+		UserID:   user.ID,
+		Username: user.Username,
+		Email:    user.Email,
+	}, "")
 }
 
 // Login godoc
+//
 // @Summary Login akun dan dapatkan Access Token + Refresh Token
+// @Description Field identifier dapat diisi username atau email. Dibatasi maksimal 5 percobaan per menit per IP dan dilindungi dummy hash check terhadap timing attack. Wajib header Content-Type: application/json.
 // @Tags Auth
 // @Accept json
 // @Produce json
-// @Param request body model.LoginRequest true "Kredensial Login"
-// @Success 200 {object} model.WebResponse
+// @Param request body model.LoginRequest true "Kredensial Login (identifier berupa username atau email)"
+// @Success 200 {object} model.WebResponse{data=model.AuthResponse}
+// @Failure 400 {object} model.ErrorResponse "Body JSON tidak valid"
+// @Failure 401 {object} model.ErrorResponse "Username/email atau password salah"
+// @Failure 415 {object} model.ErrorResponse "Content-Type wajib application/json"
+// @Failure 422 {object} model.ErrorResponse "Validasi input gagal"
+// @Failure 429 {object} model.ErrorResponse "Terlalu banyak percobaan login"
 // @Router /auth/login [post]
 func (s *AuthService) Login(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -104,22 +122,18 @@ func (s *AuthService) Login(c *fiber.Ctx) error {
 		return helper.Validation(errs)
 	}
 
-	identifier := req.Email
-	if req.Identifier != "" {
-		identifier = req.Identifier
-	}
-
+	identifier := strings.TrimSpace(req.Identifier)
 	user, err := s.userRepo.FindByIdentifier(ctx, identifier)
 	if errors.Is(err, repository.ErrNotFound) {
 		// Timing Attack Defense: tetap verifikasi dummy password agar durasi eksekusi konstan
 		helper.VerifyDummyPassword(req.Password)
-		return helper.Unauthorized("email atau password salah")
+		return helper.Unauthorized("username/email atau password salah")
 	} else if err != nil {
 		return helper.Internal(err)
 	}
 
 	if !helper.VerifyPassword(user.PasswordHash, req.Password) {
-		return helper.Unauthorized("email atau password salah")
+		return helper.Unauthorized("username/email atau password salah")
 	}
 
 	authUser := model.AuthUser{
@@ -161,12 +175,18 @@ func (s *AuthService) Login(c *fiber.Ctx) error {
 }
 
 // Refresh godoc
+//
 // @Summary Rotasi Refresh Token untuk mendapatkan token baru
+// @Description Menerapkan Refresh Token Rotation (RTR): refresh token lama dicabut dan pasangan token baru diterbitkan. Wajib header Content-Type: application/json.
 // @Tags Auth
 // @Accept json
 // @Produce json
 // @Param request body model.RefreshRequest true "Refresh Token"
-// @Success 200 {object} model.WebResponse
+// @Success 200 {object} model.WebResponse{data=model.RefreshResponse}
+// @Failure 400 {object} model.ErrorResponse "Body JSON tidak valid"
+// @Failure 401 {object} model.ErrorResponse "Refresh token tidak valid atau telah dicabut"
+// @Failure 415 {object} model.ErrorResponse "Content-Type wajib application/json"
+// @Failure 422 {object} model.ErrorResponse "Validasi input gagal"
 // @Router /auth/refresh [post]
 func (s *AuthService) Refresh(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -224,17 +244,23 @@ func (s *AuthService) Refresh(c *fiber.Ctx) error {
 		return helper.Internal(err)
 	}
 
-	return helper.Success(c, fiber.StatusOK, "token berhasil diperbarui", map[string]string{
-		"access_token":  newAccessToken,
-		"refresh_token": newRawRefresh,
+	return helper.Success(c, fiber.StatusOK, "token berhasil diperbarui", model.RefreshResponse{
+		AccessToken:  newAccessToken,
+		RefreshToken: newRawRefresh,
 	})
 }
 
 // Logout godoc
+//
 // @Summary Logout dan mencabut semua token aktif pengguna
+// @Description Mencabut seluruh refresh token aktif milik pengguna yang sedang login. Wajib menyertakan header Content-Type: application/json.
 // @Security BearerAuth
 // @Tags Auth
+// @Accept json
+// @Produce json
 // @Success 200 {object} model.WebResponse
+// @Failure 401 {object} model.ErrorResponse "Token autentikasi tidak ditemukan atau tidak valid"
+// @Failure 415 {object} model.ErrorResponse "Content-Type wajib application/json"
 // @Router /auth/logout [post]
 func (s *AuthService) Logout(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
@@ -249,10 +275,14 @@ func (s *AuthService) Logout(c *fiber.Ctx) error {
 }
 
 // Me godoc
+//
 // @Summary Profil pengguna yang sedang login
+// @Description Mengembalikan klaim profil pengguna dari Access Token JWT yang aktif.
 // @Security BearerAuth
 // @Tags Auth
-// @Success 200 {object} model.WebResponse
+// @Produce json
+// @Success 200 {object} model.WebResponse{data=model.AuthUser}
+// @Failure 401 {object} model.ErrorResponse "Token autentikasi tidak ditemukan atau tidak valid"
 // @Router /auth/me [get]
 func (s *AuthService) Me(c *fiber.Ctx) error {
 	user, ok := helper.CurrentUser(c)

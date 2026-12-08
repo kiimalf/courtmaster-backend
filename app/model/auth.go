@@ -31,13 +31,23 @@ type RegisterRequest struct {
 }
 
 type LoginRequest struct {
-	Identifier string `json:"identifier"`
-	Email      string `json:"email"`
+	Identifier string `json:"identifier" validate:"required"`
 	Password   string `json:"password" validate:"required"`
 }
 
 type RefreshRequest struct {
 	RefreshToken string `json:"refresh_token" validate:"required"`
+}
+
+type RegisterResponse struct {
+	UserID   int64  `json:"user_id"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
+}
+
+type RefreshResponse struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
 }
 
 type AuthResponse struct {
