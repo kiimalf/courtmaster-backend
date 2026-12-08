@@ -27,6 +27,12 @@ INSERT INTO courts (id, name, sport_type, hourly_rate, version, is_active) VALUE
     (2, 'Lapangan Badminton 1 (Karpet Yonex)', 'badminton', 75000.00, 1, true)
 ON CONFLICT (id) DO NOTHING;
 
+SELECT setval(
+    pg_get_serial_sequence('courts', 'id'),
+    COALESCE((SELECT MAX(id) FROM courts), 1),
+    true
+);
+
 INSERT INTO court_slots (court_id, date, start_time, end_time, is_available) VALUES
     (1, CURRENT_DATE, '08:00:00', '09:00:00', true),
     (1, CURRENT_DATE, '09:00:00', '10:00:00', true),
